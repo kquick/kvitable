@@ -5,7 +5,45 @@ rendering this data in various configurations; because of this focus,
 there is no particular attention to other container aspects such as:
 performance, space usage, etc.
 
-An example table can be created via:
+## Which builds failed?
+
+A CI job reports one result at a time.  Did a failure appear only on
+the feature branch, or does the same compiler fail on `develop` too?
+Here are three results from [`testedTable`](test/SampleTables.hs),
+holding the system (`x86_64-linux`), strategy (`HEADs`) and debug flag
+(`N`) fixed.  Each cell is keyed by branch and compiler version.
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+import Data.Text (Text)
+import qualified Data.KVITable as KVI
+import Data.KVITable.Render.ASCII
+
+builds :: KVI.KVITable Text
+builds =
+  KVI.insert [("Branch", "PR-feature"), ("ghcver", "ghc865")] "FAIL*2" $
+  KVI.insert [("Branch", "develop"),    ("ghcver", "ghc865")] "+" $
+  KVI.insert [("Branch", "develop"),    ("ghcver", "ghc844")] "+" mempty
+
+byCompiler :: Text
+byCompiler = render Nothing (defaultRenderConfig { colStackAt = Just "ghcver" }) builds
+```
+
+Setting `colStackAt` puts the compiler versions across the top.
+Reading down the `ghc865` column shows the failure on `PR-feature`
+and a pass on `develop`.  The blank cell means no result was recorded.
+
+| Branch | ghc844 | ghc865 |
+| --- | --- | --- |
+| develop | + | + |
+| PR-feature | | FAIL*2 |
+
+If the jobs arrive as a list of `(key, result)` pairs, use
+`KVI.fromList jobs`.  This is the `foldl KVI.foldlInsert mempty jobs`
+pattern below with an empty starting table.  The larger example uses
+`keyVals` to set up the dimensions before inserting any results.
+
+## Stacking several dimensions
 
 ```haskell
 {-# LANGUAGE OverloadedStrings #-}
